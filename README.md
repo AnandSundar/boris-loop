@@ -18,20 +18,73 @@ SDK, a `while` loop, and four small tools.
 
 ## What this is
 
-The pattern in five minutes:
+The model doesn't just answer — it can also **call functions** by
+returning a `tool_use` block. Your code runs the function, sends the
+result back, and the model decides what to do next. Repeat until the
+model says "I'm done" or you hit a limit. That's the whole pattern.
 
-1. Give the model a list of tools (each is a JSON schema describing its
-   inputs).
-2. Send a task. The model replies with one or more `tool_use` blocks.
-3. Dispatch each `tool_use` by name, append the observation as a
-   `tool_result`, and send the conversation back to the model.
-4. Repeat until the model calls a special `finish` tool, returns text
-   without a tool call, or you hit a max-iteration cap.
+### How the loop works
 
-That is the loop. The rest of this kit is `boris.py` (one screen) plus
-four tools in `tools.py` plus a demo that wires them up against a real
-task. Adding a fifth tool is one function and one schema entry; the loop
-itself never changes.
+1. **You send a task** to the model, with a list of tools it can call.
+   Each tool is a name, a description, and a JSON schema of its inputs.
+2. **The model replies** with one or more blocks. They can be:
+   - `text` — the model is just talking
+   - `tool_use` — the model wants to call a function. You get
+     `{name, input, id}`.
+3. **Your code dispatches** the tool call. Look up the function by
+   `name`, call it with `input`, catch errors.
+4. **You append** the result as a `tool_result` block, with the matching
+   `tool_use_id`. Now the conversation has both the assistant turn and
+   the tool's response.
+5. **Send the conversation back to the model.** It sees what the tool
+   returned and decides what to do next — call another tool, call
+   multiple tools in parallel, or return text saying it's done.
+6. **Special case:** there's a `finish` tool. When the model calls it,
+   the loop returns the result and exits. The model "knows" this is the
+   signal to stop.
+7. **Exit conditions:** model calls `finish` → model returns text
+   without any tool call → you hit `max_iters` (default 20).
+
+### A real run
+
+The default demo sends this task:
+
+> Read the local file `fixtures/intro.html`, extract the 5 most
+> important points, and write them as a markdown report to
+> `./report.md`. Call `finish("done")` when `report.md` is written.
+
+What the model does (one possible trace):
+
+| Iter | Model says                                 | Loop does                                  |
+| ---- | ------------------------------------------ | ------------------------------------------ |
+| 1    | `tool_use: read_file(path="fixtures/intro.html")` | reads the file, returns the HTML            |
+| 2    | `tool_use: write_file(path="report.md", content=...)` | writes `report.md`                          |
+| 3    | `tool_use: finish(result="done")`          | returns `"done"`, loop exits               |
+
+The model **decided the order** and **chose which tools** — your code
+just executed whatever it asked for. The model's job is sequencing;
+your code's job is execution.
+
+### Why this matters
+
+This is the same pattern Claude Code uses internally. Every time you
+ask Claude Code to "find the bug in foo.py and fix it," it might do:
+
+```
+read_file foo.py → grep "TODO" → read_file tests/test_foo.py
+→ run_shell pytest → read_file foo.py (with edit)
+→ write_file foo.py → run_shell pytest → finish("done")
+```
+
+Your kit lets you **read the loop, run it, and add a fifth tool**
+without learning any framework. The `ALL_TOOLS` list is a regular
+Python list of dicts. Append a new one, add a matching function to
+`TOOL_FUNCTIONS`, and the next loop call sees the new tool.
+
+The rest of this kit is `boris.py` (one screen) plus four tools in
+`tools.py` plus a demo that wires them up against a real task. Adding a
+fifth tool is one function and one schema entry; the loop itself never
+changes.
 
 ## The loop
 
