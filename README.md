@@ -9,6 +9,8 @@
 > "loops over prompts" pattern, made for teaching purposes. It is not
 > affiliated with, endorsed by, or distributed by Anthropic or Boris Cherny.
 
+![boris-loop — one screen of Python, four tools, the loop closes on its own](assets/boris-loop.gif)
+
 A small open-source Python starter kit that distills the loop Claude Code
 runs internally into one screen of code you can read, run, and extend. No
 framework, no abstractions you have to learn first — just the Anthropic
